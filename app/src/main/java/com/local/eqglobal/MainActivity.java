@@ -17,6 +17,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,7 +26,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PERM = 21;
     private static final int REQ_PROJ = 22;
 
-    private static final String[] PRESET_NAMES = {"\u5e73\u76f4", "\u4eba\u58f0", "\u4f4e\u97f3", "\u6447\u6eda", "\u6d41\u884c"};
+    private static final String[] PRESET_NAMES = {"平直", "人声", "低音", "摇滚", "流行"};
     private static final float[][] PRESET_GAINS = {
             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
             {-3, -2, -1, 1, 2, 3, 3, 1, 0, -1},
@@ -37,6 +38,8 @@ public class MainActivity extends Activity {
     private final SeekBar[] sliders = new SeekBar[Eq.BANDS];
     private final TextView[] values = new TextView[Eq.BANDS];
     private TextView status;
+    private TextView levelView;
+    private Switch muteSwitch;
     private Button actionBtn;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -44,7 +47,7 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             boolean on = CaptureService.running;
-            actionBtn.setText(on ? "\u505c\u6b62\u5168\u5c40\u97f3\u6548" : "\u5f00\u542f\u5168\u5c40\u97f3\u6548");
+            actionBtn.setText(on ? "停止全局音效" : "开启全局音效");
             if (CaptureService.lastError != null) {
                 status.setText(CaptureService.lastError);
             } else if (on) {
@@ -52,7 +55,9 @@ public class MainActivity extends Activity {
             } else {
                 status.setText("未开启。点下方按钮，系统会弹两个授权窗，都点允许");
             }
-            ui.postDelayed(this, 600);
+            int pct = (int) (CaptureService.lastPeak * 100L / 32767L);
+            levelView.setText("输入电平：" + Math.max(0, Math.min(100, pct)) + "%");
+            ui.postDelayed(this, 500);
         }
     };
 
@@ -104,18 +109,36 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0.40f);
         lpLeft.setMargins(0, 0, dp(14), 0);
 
-        left.addView(label("\u5168\u5c40\u97f3\u6548 · 10 \u6bb5 EQ", 22, true, 0xFFE8ECFF));
+        left.addView(label("全局音效 · 10 段 EQ", 22, true, 0xFFE8ECFF));
         left.addView(label("原理：抓取其它 App 正在播的声音 → 过 10 段 EQ → 重新输出。\n"
                 + "所以抖音、B 站、本地音乐都吃效果。", 13, false, 0xFF9AA4C0));
 
         status = label("未开启", 13, false, 0xFF22D3EE);
         left.addView(status);
 
-        actionBtn = button("\u5f00\u542f\u5168\u5c40\u97f3\u6548");
+        levelView = label("输入电平：0%", 12, false, 0xFF7F8AA8);
+        left.addView(levelView);
+
+        muteSwitch = new Switch(this);
+        muteSwitch.setText("静音原声(推荐)");
+        muteSwitch.setTextSize(13);
+        muteSwitch.setTextColor(0xFFCDD6F4);
+        muteSwitch.setChecked(CaptureService.muteSource);
+        muteSwitch.setOnCheckedChangeListener((b, checked) -> {
+            CaptureService.muteSource = checked;
+            if (CaptureService.running) {
+                status.setText("开关已改，先停止再开启才生效");
+            }
+        });
+        left.addView(muteSwitch);
+
+        actionBtn = button("开启全局音效");
         actionBtn.setOnClickListener(v -> toggle());
         left.addView(actionBtn);
 
-        left.addView(label("注意：禁止内录的 App（Spotify、Chrome、奈飞）不吃效果；看视频可能轻微音画不同步。",
+        left.addView(label("说明：免 root 只能「抓取-处理-重播」。开着静音原声时，媒体音量会被压到 0，"
+                + "处理后的声音走闹钟通道，用音量键调闹钟音量即可。\n"
+                + "禁止内录的 App(Spotify、Chrome、奈飞)不吃效果。",
                 11, false, 0xFF7F8AA8));
 
         root.addView(left, lpLeft);

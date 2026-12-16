@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioPlaybackCaptureConfiguration;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
@@ -31,6 +32,8 @@ public class CaptureService extends Service {
 
     public static volatile boolean running = false;
     public static volatile String lastError = null;
+    public static volatile boolean muteSource = true;
+    public static volatile int lastPeak = 0;
 
     private static final String TAG = "EQGlobalService";
     private static final String CHANNEL = "eqglobal";
@@ -41,6 +44,10 @@ public class CaptureService extends Service {
     private volatile boolean active;
     private AudioRecord record;
     private AudioTrack track;
+
+    private AudioManager am;
+    private int savedMusicVol = -1;
+    private int savedAlarmVol = -1;
 
     @Override
     public void onCreate() {
@@ -93,6 +100,10 @@ public class CaptureService extends Service {
                 }
             }, new Handler(Looper.getMainLooper()));
 
+            if (muteSource) {
+                muteOriginal();
+            }
+
             active = true;
             running = true;
             lastError = null;
@@ -105,9 +116,46 @@ public class CaptureService extends Service {
             worker.start();
         } catch (Exception e) {
             Log.e(TAG, "start failed", e);
-            lastError = "启动失败：" + e.getClass().getSimpleName();
+            lastError = "启动失败:" + e.getClass().getSimpleName();
             stopSelf();
         }
+    }
+
+    private void muteOriginal() {
+        try {
+            am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) {
+                return;
+            }
+            savedMusicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
+            savedAlarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
+            int maxAlarm = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            am.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, (int) (maxAlarm * 0.8f)), 0);
+            Log.d(TAG, "muteSource: music " + savedMusicVol + "->0, alarm " + savedAlarmVol
+                    + "->" + am.getStreamVolume(AudioManager.STREAM_ALARM));
+        } catch (Exception e) {
+            Log.e(TAG, "muteOriginal failed", e);
+        }
+    }
+
+    private void restoreOriginal() {
+        try {
+            if (am == null) {
+                return;
+            }
+            if (savedMusicVol >= 0) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, savedMusicVol, 0);
+            }
+            if (savedAlarmVol >= 0) {
+                am.setStreamVolume(AudioManager.STREAM_ALARM, savedAlarmVol, 0);
+            }
+            Log.d(TAG, "restore: music=" + savedMusicVol + " alarm=" + savedAlarmVol);
+        } catch (Exception e) {
+            Log.e(TAG, "restoreOriginal failed", e);
+        }
+        savedMusicVol = -1;
+        savedAlarmVol = -1;
     }
 
     private void loop() {
@@ -139,11 +187,19 @@ public class CaptureService extends Service {
             if (outMin < 0) {
                 outMin = 16384;
             }
-            track = new AudioTrack.Builder()
-                    .setAudioAttributes(new AudioAttributes.Builder()
+
+            AudioAttributes outAttr = muteSource
+                    ? new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    : new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
                             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build())
+                            .build();
+
+            track = new AudioTrack.Builder()
+                    .setAudioAttributes(outAttr)
                     .setAudioFormat(new AudioFormat.Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                             .setSampleRate(Eq.SR)
@@ -154,31 +210,47 @@ public class CaptureService extends Service {
                     .build();
 
             if (record.getState() != AudioRecord.STATE_INITIALIZED) {
-                lastError = "录音初始化失败（可能被系统拒绝内录）";
+                lastError = "录音初始化失败(可能被系统拒绝内录)";
                 stopSelf();
                 return;
             }
 
             record.startRecording();
             track.play();
+            Log.d(TAG, "capture started, sr=" + Eq.SR + " muteSource=" + muteSource);
 
             short[] buf = new short[2048 * 2];
+            long stamp = System.currentTimeMillis();
+            int peakMax = 0;
             while (active) {
                 int n = record.read(buf, 0, buf.length);
                 if (n <= 0) {
+                    Log.w(TAG, "read=" + n);
                     continue;
                 }
-                Eq.process(buf, n);
+                int peak = Eq.process(buf, n);
+                if (peak > peakMax) {
+                    peakMax = peak;
+                }
                 AudioTrack t = track;
                 if (t != null) {
                     t.write(buf, 0, n);
                 }
+                long now = System.currentTimeMillis();
+                if (now - stamp >= 1000) {
+                    lastPeak = peakMax;
+                    Log.d(TAG, "peak=" + peakMax + " samples=" + n);
+                    peakMax = 0;
+                    stamp = now;
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "loop failed", e);
-            lastError = "处理失败：" + e.getClass().getSimpleName();
+            lastError = "处理失败:" + e.getClass().getSimpleName();
         } finally {
+            lastPeak = 0;
             releaseAudio();
+            restoreOriginal();
             running = false;
             active = false;
         }
@@ -241,6 +313,7 @@ public class CaptureService extends Service {
         active = false;
         running = false;
         releaseAudio();
+        restoreOriginal();
         Thread w = worker;
         worker = null;
         if (w != null && w != Thread.currentThread()) {
