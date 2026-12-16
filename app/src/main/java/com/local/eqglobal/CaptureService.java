@@ -228,7 +228,7 @@ public class CaptureService extends Service {
                     Log.w(TAG, "read=" + n);
                     continue;
                 }
-                int peak = Eq.process(buf, n);
+                int peak = (int) Eq.process(buf, n);
                 if (peak > peakMax) {
                     peakMax = peak;
                 }
