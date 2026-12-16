@@ -9,6 +9,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -32,14 +34,16 @@ public class CaptureService extends Service {
 
     public static volatile boolean running = false;
     public static volatile String lastError = null;
-    public static volatile boolean muteSource = true;
+    public static volatile boolean muteSource = false;
     public static volatile int lastPeak = 0;
+    public static volatile int lastRaw = 0;
 
     private static final String TAG = "EQGlobalService";
     private static final String CHANNEL = "eqglobal";
     private static final int NID = 2001;
 
     private MediaProjection projection;
+    private VirtualDisplay dummyDisplay;
     private Thread worker;
     private volatile boolean active;
     private AudioRecord record;
@@ -99,6 +103,17 @@ public class CaptureService extends Service {
                     stopSelf();
                 }
             }, new Handler(Looper.getMainLooper()));
+
+            try {
+                DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+                if (dm != null) {
+                    dummyDisplay = projection.createVirtualDisplay("eqvirtual", 1, 1, 1,
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, null);
+                    Log.d(TAG, "virtual display created: " + (dummyDisplay != null));
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "createVirtualDisplay failed", e);
+            }
 
             if (muteSource) {
                 muteOriginal();
@@ -222,11 +237,24 @@ public class CaptureService extends Service {
             short[] buf = new short[2048 * 2];
             long stamp = System.currentTimeMillis();
             int peakMax = 0;
+            int rawMax = 0;
+            int reads = 0;
             while (active) {
                 int n = record.read(buf, 0, buf.length);
                 if (n <= 0) {
                     Log.w(TAG, "read=" + n);
                     continue;
+                }
+                reads++;
+                int rawPeak = 0;
+                for (int k = 0; k < n; k++) {
+                    int a = buf[k] < 0 ? -buf[k] : buf[k];
+                    if (a > rawPeak) {
+                        rawPeak = a;
+                    }
+                }
+                if (rawPeak > rawMax) {
+                    rawMax = rawPeak;
                 }
                 int peak = (int) Eq.process(buf, n);
                 if (peak > peakMax) {
@@ -239,8 +267,11 @@ public class CaptureService extends Service {
                 long now = System.currentTimeMillis();
                 if (now - stamp >= 1000) {
                     lastPeak = peakMax;
-                    Log.d(TAG, "peak=" + peakMax + " samples=" + n);
+                    lastRaw = rawMax;
+                    Log.d(TAG, "raw=" + rawMax + " out=" + peakMax + " reads=" + reads + " n=" + n);
                     peakMax = 0;
+                    rawMax = 0;
+                    reads = 0;
                     stamp = now;
                 }
             }
@@ -249,6 +280,7 @@ public class CaptureService extends Service {
             lastError = "处理失败:" + e.getClass().getSimpleName();
         } finally {
             lastPeak = 0;
+            lastRaw = 0;
             releaseAudio();
             restoreOriginal();
             running = false;
@@ -314,6 +346,13 @@ public class CaptureService extends Service {
         running = false;
         releaseAudio();
         restoreOriginal();
+        if (dummyDisplay != null) {
+            try {
+                dummyDisplay.release();
+            } catch (Exception ignored) {
+            }
+            dummyDisplay = null;
+        }
         Thread w = worker;
         worker = null;
         if (w != null && w != Thread.currentThread()) {
