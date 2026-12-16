@@ -14,8 +14,8 @@ Daemon will be stopped at the end of the build
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:generateDebugBuildConfig
-> Task :app:javaPreCompileDebug
 > Task :app:checkDebugAarMetadata
+> Task :app:javaPreCompileDebug
 > Task :app:generateDebugResValues
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
@@ -27,6 +27,7 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:mergeDebugShaders
+> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
@@ -36,23 +37,23 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugStartupProfile
 > Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugJniLibFolders
-> Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugJavaResource
 > Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
 > Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugJavaResource
 > Task :app:processDebugResources
 > Task :app:validateSigningDebug
 
+> Task :app:compileDebugJavaWithJavac
+/home/runner/work/eqglobal-android/eqglobal-android/app/src/main/java/com/local/eqglobal/CaptureService.java:231: error: incompatible types: possible lossy conversion from float to int
+                int peak = Eq.process(buf, n);
+                                     ^
+Note: /home/runner/work/eqglobal-android/eqglobal-android/app/src/main/java/com/local/eqglobal/CaptureService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 error
+
 > Task :app:compileDebugJavaWithJavac FAILED
-/home/runner/work/eqglobal-android/eqglobal-android/app/src/main/java/com/local/eqglobal/MainActivity.java:54: error: ')' expected
-                status.setText("未开启。点下方按钮，系统会弹两次授权，都选"允许"");
-                                                      ^
-/home/runner/work/eqglobal-android/eqglobal-android/app/src/main/java/com/local/eqglobal/MainActivity.java:54: error: ';' expected
-                status.setText("未开启。点下方按钮，系统会弹两次授权，都选"允许"");
-                                                        ^
-2 errors
 
 FAILURE: Build failed with an exception.
 
@@ -256,5 +257,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 28s
+BUILD FAILED in 34s
 27 actionable tasks: 27 executed
