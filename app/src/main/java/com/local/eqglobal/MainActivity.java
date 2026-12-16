@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PERM = 21;
     private static final int REQ_PROJ = 22;
 
-    private static final String[] PRESET_NAMES = {"平直", "人声", "低音", "摇滚", "流行"};
+    private static final String[] PRESET_NAMES = {"\u5e73\u76f4", "\u4eba\u58f0", "\u4f4e\u97f3", "\u6447\u6eda", "\u6d41\u884c"};
     private static final float[][] PRESET_GAINS = {
             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
             {-3, -2, -1, 1, 2, 3, 3, 1, 0, -1},
@@ -37,7 +37,6 @@ public class MainActivity extends Activity {
     private final SeekBar[] sliders = new SeekBar[Eq.BANDS];
     private final TextView[] values = new TextView[Eq.BANDS];
     private TextView status;
-    private TextView meter;
     private Button actionBtn;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -45,13 +44,13 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             boolean on = CaptureService.running;
-            actionBtn.setText(on ? "停止全局音效" : "开启全局音效");
+            actionBtn.setText(on ? "\u505c\u6b62\u5168\u5c40\u97f3\u6548" : "\u5f00\u542f\u5168\u5c40\u97f3\u6548");
             if (CaptureService.lastError != null) {
                 status.setText(CaptureService.lastError);
             } else if (on) {
-                status.setText("运行中：所有音乐/视频/抖音声音都会过 EQ");
+                status.setText("运行中：所有音乐、视频、抖音的声音都会经过 EQ");
             } else {
-                status.setText("未开启。点下方按钮，系统会弹两次授权，都选"允许"");
+                status.setText("未开启。点下方按钮，系统会弹两个授权窗，都点允许");
             }
             ui.postDelayed(this, 600);
         }
@@ -99,32 +98,28 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(0xFF0E1020);
         root.setPadding(dp(16), dp(12), dp(16), dp(12));
 
-        // 左侧：说明 + 开关
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpLeft = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 0.40f);
         lpLeft.setMargins(0, 0, dp(14), 0);
 
-        left.addView(label("全局音效 · 10 段 EQ", 22, true, 0xFFE8ECFF));
-        left.addView(label("工作原理：系统内录 → 10 段 EQ → 重放。\n"
-                + "抓的是"+ "其它 App 正在播的声音" +"，所以抖音、B 站、本地音乐都吃效果。", 13, false, 0xFF9AA4C0));
+        left.addView(label("\u5168\u5c40\u97f3\u6548 · 10 \u6bb5 EQ", 22, true, 0xFFE8ECFF));
+        left.addView(label("原理：抓取其它 App 正在播的声音 → 过 10 段 EQ → 重新输出。\n"
+                + "所以抖音、B 站、本地音乐都吃效果。", 13, false, 0xFF9AA4C0));
 
         status = label("未开启", 13, false, 0xFF22D3EE);
         left.addView(status);
-        meter = label("", 12, false, 0xFFA78BFA);
-        left.addView(meter);
 
-        actionBtn = button("开启全局音效");
+        actionBtn = button("\u5f00\u542f\u5168\u5c40\u97f3\u6548");
         actionBtn.setOnClickListener(v -> toggle());
         left.addView(actionBtn);
 
-        left.addView(label("注意：Spotify / Chrome / 奈飞这类禁止内录的 App 不吃效果；"
-                + "看视频可能轻微音画不同步，把播放器加进排除列表即可（待加）。", 11, false, 0xFF7F8AA8));
+        left.addView(label("注意：禁止内录的 App（Spotify、Chrome、奈飞）不吃效果；看视频可能轻微音画不同步。",
+                11, false, 0xFF7F8AA8));
 
         root.addView(left, lpLeft);
 
-        // 右侧：预设 + 10 段推子
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpRight = new LinearLayout.LayoutParams(0,
@@ -242,7 +237,7 @@ public class MainActivity extends Activity {
             if (granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) {
                 askProjection();
             } else {
-                status.setText("没有录音权限，无法内录。请到设置里手动开。");
+                status.setText("没有录音权限，无法内录，请到系统设置里手动开启");
             }
         }
     }
