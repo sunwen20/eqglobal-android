@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.local.eqglobal'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.local.eqglobal"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        resValue "string", "app_name", "\u5168\u5c40\u97f3\u6548"
+    }
+
+    buildTypes {
+        release { minifyEnabled false }
+    }
+
+    buildFeatures { buildConfig true }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
